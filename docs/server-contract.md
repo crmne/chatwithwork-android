@@ -945,12 +945,15 @@ ending the card, preserving current progress if the failure is suppressed.
 Optional `mark` says who's at work on the answer: `chat`, a person's chat, which
 draws Chat with Work's logo (at the road's head below Android 16) and its
 silhouette in the status bar (`LivePresentation.isChat`); `bot`, a bot's chat or run, or nothing from an
-older server, which draws the bot and its faces.
+older server, which draws the bot in its poses (the web's `BotMark::Pose`,
+bundled from `BotMark::Pose.export`; docs/push-notifications.md, "The bot's
+poses"), the pose chosen from `step` and `phase` as the server's
+`BotMark::Pose::STEPS` and `STATES` say.
 
 Optional `paper` (2026-11-15), in a bot's chat or run, is the bot's colour by
 name from `Bot::Colours::PALETTE` (`chalk`, `peach`, `sand`, `sage`, `mist`,
-`lilac`, `rose`, `stone`), the paper of its mark: Android 16's template draws
-the bot on it, and the app drops any other value. The app remembers the
+`lilac`, `rose`, `stone`), the paper of its mark: the card below Android 16
+and Android 16's template draw the bot on it, and the app drops any other value. The app remembers the
 last one per chat, so the card it posts on leaving starts on the right
 paper, and a message without it keeps that paper: chalk, the white sticker,
 only while none was ever heard. The server sends it on every message of a

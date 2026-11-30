@@ -4,9 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -14,7 +11,6 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StyleSpan
 import androidx.annotation.ChecksSdkIntAtLeast
-import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
@@ -36,7 +32,8 @@ import java.io.ByteArrayOutputStream
  *
  * Laid out like the best of them (a ride's car on its way): a bold line of
  * what it's doing, the steps under it, the road with the bot walking it, and
- * the bot's face, on its own paper, as the picture on the right. The road is
+ * the bot in its pose ([LivePoses]) on its own paper as the picture on the right,
+ * the bot alone with its eyes walking the road. The road is
  * [LivePresentation.road]: a segment per step, as long as the time it took,
  * the bot always at the same place with the open road ahead, so it never
  * reads as how far along it is. A wait for the person turns the road ahead
@@ -48,18 +45,19 @@ object LiveTemplate {
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.BAKLAVA)
     val promotes: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
-    /** The picture beside the words, in pixels: Android shows it at 48dp at most. */
+    /** The picture beside the words, in pixels: Android shows it at 48dp at most, room for the whole scene. */
     private const val PICTURE_PX = 192
+    private const val PICTURE_DP = 48f
 
     /** Room left at each side of the picture, so the bot fills it as a ride's driver photo does, never clipped. */
     private const val PICTURE_INSET = 0.03f
 
-    /** The mark's 16 by 16 grid, and the middle of its bubble's rows (2 to 15), which the drawing centres on. */
-    private const val GRID = 16
+    /** The middle of the bubble's rows (2 to 15) in the mark's grid, which the drawing centres on. */
     private const val BODY_MIDDLE = 8.5f
 
-    /** The bot on the road: Android draws the tracker at most 24dp tall. */
+    /** The bot on the road: Android draws the tracker at most 24dp tall, too small for a scene. */
     private const val TRACKER_PX = 96
+    private const val TRACKER_DP = 24f
 
     fun dress(
         builder: NotificationCompat.Builder,
@@ -83,15 +81,7 @@ object LiveTemplate {
         builder.setContentTitle(bold(title))
         builder.setContentText(subtitle(context, shown, text))
         if (!shown.isChat) {
-            builder.setLargeIcon(
-                mark(
-                    context,
-                    shown.mark.sticker,
-                    ContextCompat.getColor(context, shown.paperColor),
-                    PICTURE_PX,
-                    PICTURE_INSET
-                )
-            )
+            builder.setLargeIcon(pose(context, shown, PICTURE_DP, PICTURE_PX, PICTURE_INSET))
         }
         shown.chip?.let { builder.setShortCriticalText(context.getString(it)) }
         shown.action?.let { builder.addAction(0, context.getString(it), open) }
@@ -108,11 +98,8 @@ object LiveTemplate {
         }
     )
 
-    private fun tracker(context: Context, shown: LivePresentation): Icon = if (shown.isChat) {
-        Icon.createWithResource(context, shown.tracker)
-    } else {
-        mark(context, shown.tracker, ContextCompat.getColor(context, shown.paperColor), TRACKER_PX, 0f)
-    }
+    private fun tracker(context: Context, shown: LivePresentation): Icon =
+        shown.tracker?.let { Icon.createWithResource(context, it) } ?: pose(context, shown, TRACKER_DP, TRACKER_PX, 0f)
 
     private fun bold(title: String): CharSequence = SpannableStringBuilder(title).apply {
         setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -133,31 +120,27 @@ object LiveTemplate {
     }
 
     /**
-     * The bot mark drawn on its paper: the sticker (white body, black lines),
-     * its white multiplied by the bot's colour, so the lines stay black. Whole
-     * pixels per square, so its edges stay sharp, and its bubble centred, as
-     * the grid's top rows are empty. As PNG data, a few hundred bytes, never a
-     * bitmap in the notification.
+     * The bot in its pose ([LivePoses]) on its paper, drawn [px] pixels square for a place [dp] tall: the scene, or
+     * in a place too small for it the bot alone with its eyes. The scene's width fits inside [inset] at each side,
+     * whole pixels per square so its edges stay sharp, its bubble's rows (2 to 15) centred, as the grid's top rows
+     * are empty. As PNG data, a few hundred bytes, never a bitmap in the notification.
      */
-    private fun mark(context: Context, @DrawableRes sticker: Int, paper: Int, size: Int, inset: Float): Icon {
-        val bitmap = createBitmap(size, size)
-        val canvas = Canvas(bitmap)
-        val square = (size * (1 - 2 * inset) / GRID).toInt()
-        val left = (size - square * GRID) / 2
-        val top = (size / 2f - BODY_MIDDLE * square).toInt()
-        ContextCompat.getDrawable(context, sticker)?.apply {
-            setBounds(left, top, left + square * GRID, top + square * GRID)
-            draw(canvas)
-        }
-        canvas.drawRect(
-            0f,
-            0f,
-            size.toFloat(),
-            size.toFloat(),
-            Paint().apply {
-                color = paper
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
-            }
+    private fun pose(context: Context, shown: LivePresentation, dp: Float, px: Int, inset: Float): Icon {
+        val poses = LivePoses.of(context)
+        val pose = poses.pose(shown.pose)
+        val bitmap = createBitmap(px, px)
+        val square = (px * (1 - 2 * inset) / LivePoses.width(pose, dp)).toInt().coerceAtLeast(1)
+        val left = (px - square * LivePoses.width(pose, dp)) / 2
+        val top = (px / 2f - BODY_MIDDLE * square).toInt()
+        val frame = LivePoses.frames(pose, dp).first()
+        LivePoses.draw(
+            Canvas(bitmap),
+            poses,
+            frame,
+            left.toFloat(),
+            top.toFloat(),
+            square.toFloat(),
+            ContextCompat.getColor(context, shown.paperColor)
         )
         val png = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
