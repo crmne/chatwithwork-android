@@ -82,12 +82,38 @@ that chat, in Chats, inside the right organization.
   in the same points, `LivePresentation` of what `OpenRoad.swift` works out, and
   `LiveCard` lays it out in RemoteViews under `DecoratedCustomViewStyle`.
   A tick per step, its height from `pace` (one digit, 1 to 4, per `trail`
-  letter; even heights if it's absent or the wrong length), a tool beside the
-  bot, three bots then `+n` for agents. For a decision or a question the bot
-  faces you and holds up an amber card with the service's logo, and the amber
-  band has Review or Reply, which only open the chat. Failed is closed eyes
-  beside a cracked road, stopped a flat look at a wall, and a phase this build
-  doesn't know a quiet dashed road. An end message carries no steps, trail or
+  letter; even heights if it's absent or the wrong length), the bot in its
+  pose, three bots then `+n` for agents. For a decision or a question the bot
+  asks, its question mark beside it, and holds up an amber card with the
+  service's logo, and the amber band has Review or Reply, which only open the
+  chat. Failed is flat eyes beside a cracked road, stopped the same flat eyes
+  at a wall, and a phase this build doesn't know a quiet dashed road.
+  **The bot's poses** are the web's (`BotMark::Pose` in crmne/chatwithwork,
+  its docs/ui/native-apps.md, "What a bot is doing, on the phones"): nine
+  little scenes of the bot with the thing it works with in front of it
+  (thinking, searching, reading, using, writing, planning, asking, done,
+  failed), drawn in place of the bot, never beside it. Their squares are the
+  server's own `BotMark::Pose.export`, bundled as `res/raw/bot_poses.json`;
+  `script/bot-poses` writes it again from a checkout of the Rails app
+  (`CHATWITHWORK=~/Work/chatwithwork script/bot-poses`) whenever the server's
+  poses change, and its `source` names the commit. `LivePoses` reads and draws
+  them as the web does: the bot's squares on its paper (`paper`, white for the
+  assistant), a thing's paper white, faded ink black at 30%, ink black, the
+  same in both themes. Each step's pose is the server's (`BotMark::Pose::STEPS`,
+  `LivePresentation.STEP_POSES`, which a test holds to the JSON): `answer` and
+  `run` think, `search` searches, `list` and `read` read, `use` uses, `write`
+  and `make` write, `plan` plans, `ask` asks; before the first step and while
+  agents run it thinks, a wait asks, ready is done, and failed, stopped and an
+  unknown phase are failed's flat eyes. The card's bot (42.7dp) and the
+  template's picture (48dp) draw the whole scene, which reaches past the bot to
+  its right (up to 22 squares, `using`), so what follows it moves along; below
+  40dp (the agents' bots, the template's tracker at 24dp) it's the pose's
+  `small`, the bot alone with its eyes. **First frame only**: a notification
+  can't animate, and the card and the template hold each pose's first frame,
+  as iOS's Lock Screen does; the agents' three bots hold thinking's frames
+  0, 2 and 4, so they don't look alike. Stepping by posting the card again at
+  the pose's pace would only run while the app's process does (Android
+  freezes a cached app within seconds), so it isn't done. An end message carries no steps, trail or
   services, so the card keeps them in its extras and draws its end from them.
   Finished and stopped cards show how long it took, from `heard_at` minus
   `started_at`, fixed.
@@ -103,9 +129,9 @@ that chat, in Chats, inside the right organization.
   the bot mark's face (`BotMark::FACES`, `live_mark_*`) and a word of seven
   letters at most (`LivePresentation.chip`: Think, Search, Write, Review,
   Reply...). Laid out like a ride's Live Update: a bold line of what it's
-  doing, the steps under it, the road with the bot walking it, and the bot's
-  face on its own paper (`paper`, `Bot::Colours`, multiplied into the
-  sticker's white, `live_sticker_*`) as the picture on the right. The road is
+  doing, the steps under it, the road with the bot walking it (its pose's
+  `small`), and the bot in its pose on its own paper (`paper`, `Bot::Colours`)
+  as the picture on the right. The road is
   `ProgressStyle`'s segments, one per step, as long as its `pace` tick is tall,
   so length is time spent; refused steps grey. The bot (the tracker) always
   stands two thirds along with the open road ahead of it, never creeping
@@ -118,7 +144,7 @@ that chat, in Chats, inside the right organization.
   for you" before the steps (Android drops colour from a promoted
   notification's text, so the amber is the road's and the chip's word), and
   carries Review or Reply. A finished road is green and walked to its end
-  with the happy face; a failed or stopped one is flat grey, the bot where it
+  in the done pose; a failed or stopped one is flat grey, the bot where it
   stopped. In a person's chat Chat with Work's mark (`ic_mark`) walks the road
   and there's no picture, as the header already has the logo. The header's clock is the system
   chronometer. An end isn't ongoing, so it isn't promoted, and says its steps
@@ -201,7 +227,7 @@ notification key, showing notifications), `push/PushMessagingService.kt`
 (Firebase's callbacks), `push/Push.kt` (the payload), `push/NotificationWords.kt`
 (fetching a notification's words), `push/LiveUpdates.kt` and
 `push/LiveProgress.kt`, `push/LiveRuns.kt`, `push/LiveUpdateDismissed.kt` (Live Updates, their steps and runs), `push/LiveTitles.kt` (their chat's title), `push/LivePresentation.kt`
-(state, face, ticks), `push/LiveCard.kt` (the views), `push/LiveArtwork.kt` and `push/LiveBotPixels.kt` (the road and the words as pictures), `push/LiveServices.kt` (logos),
+(state, pose, ticks), `push/LivePoses.kt` (the bot's poses, from `res/raw/bot_poses.json`), `push/LiveCard.kt` (the views), `push/LiveArtwork.kt` (the road and the words as pictures), `push/LiveServices.kt` (logos),
 `push/LiveArtwork.kt` (the road as a picture below Android 16), and
 `bridge/NotificationTokenComponent.kt`.
 

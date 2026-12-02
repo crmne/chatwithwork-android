@@ -12,7 +12,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
@@ -62,6 +61,14 @@ object LiveArtwork {
     private const val ELLIPSIS = "\u2026"
     private val RAINBOW =
         intArrayOf(0xFF44FF9A.toInt(), 0xFF44B0FF.toInt(), 0xFF8B44FF.toInt(), 0xFFFF6644.toInt(), 0xFFEBFF70.toInt())
+
+    /**
+     * Where a bot's grid starts, one [square] a side: its feet (the bottom of row 15 of 16) on [bottom], counted in
+     * the rounded square so a scene's last row lands where it should, and lifted just enough that the sixteenth row
+     * (a page's lower edge in some poses) stays inside a picture [height] tall.
+     */
+    internal fun botTop(bottom: Float, square: Float, height: Float): Float =
+        min(bottom - (LivePoses.SIDE - 1) * square, height - LivePoses.SIDE * square)
 
     /** The road, [width] by [height] in dp. */
     fun road(context: Context, shown: LivePresentation, width: Float, height: Float): Icon {
@@ -179,6 +186,7 @@ object LiveArtwork {
         height: Float,
         private val scale: Float
     ) {
+        private val bottomEdge = height
         private val base = height - 2
         private val ticks = shown.ticks
         private val stopKeys = shown.stops
@@ -283,19 +291,6 @@ object LiveArtwork {
 
         private fun square(size: Float) = max((size * scale / 16).roundToInt(), 1) / scale
 
-        private fun pixels(rects: List<RectF>, square: Float, x: Float, y: Float, @ColorInt color: Int) {
-            fill.color = color
-            for (pixel in rects) {
-                canvas.drawRect(
-                    x + pixel.left * square,
-                    y + pixel.top * square,
-                    x + pixel.right * square,
-                    y + pixel.bottom * square,
-                    fill
-                )
-            }
-        }
-
         /** Chat with Work's logo where the bot would stand, in its own white and black. */
         private fun logo(x: Float, top: Float, side: Float) {
             ContextCompat.getDrawable(context, R.drawable.ic_mark)?.mutate()?.run {
@@ -304,46 +299,27 @@ object LiveArtwork {
             }
         }
 
-        /** Whole device pixels a square, so edges stay sharp. */
-        private fun bot(
-            x: Float,
-            face: LivePresentation.Face = shown.face,
-            tool: LivePresentation.Tool? = shown.tool,
-            size: Float = BOT,
-            bottom: Float = base
-        ) {
+        private val poses = LivePoses.of(context)
+        private val pose = poses.pose(shown.pose)
+        private val paper = ContextCompat.getColor(context, shown.paperColor)
+
+        /**
+         * The bot in its pose ([LivePoses]), [size] tall with its grid's left at [x]: the scene, which reaches past
+         * the bot to its right, or below [LivePoses.SMALL_BELOW_DP] the bot alone with its eyes. Frame [frame] of
+         * them, counted round: the first, as a notification can't step through them. Whole device pixels a square, so edges stay sharp. In a person's chat, the logo.
+         */
+        private fun bot(x: Float, size: Float = BOT, bottom: Float = base, frame: Int = 0) {
             val square = square(size)
-            val top = bottom - size * 15 / 16
-            val wasFiltered = fill.isAntiAlias
-            fill.isAntiAlias = false
+            val top = botTop(bottom, square, bottomEdge)
             if (shown.isChat) {
-                logo(x, top, square * 16)
+                logo(x, top, square * LivePoses.SIDE)
             } else {
-                pixels(LiveBotPixels.body, square, x, top, Color.WHITE)
-                pixels(LiveBotPixels.face(face), square, x, top, canvasColor)
+                LivePoses.draw(canvas, poses, LivePoses.at(LivePoses.frames(pose, size), frame), x, top, square, paper)
             }
-            tool?.let {
-                val drawing = LiveBotPixels.tool(it)
-                pixels(
-                    drawing.rects,
-                    square,
-                    x + 16.6f * square,
-                    top + (
-                        if (drawing.height >
-                            6
-                        ) {
-                            2
-                        } else {
-                            3
-                        }
-                        ) * square,
-                    Color.WHITE
-                )
-            }
-            fill.isAntiAlias = wasFiltered
         }
 
-        private fun toolWidth() = shown.tool?.let { (LiveBotPixels.tool(it).width + 1.6f) * BOT / 16 } ?: 0f
+        /** How wide the bot stands at [size], its scene included. */
+        private fun botWidth(size: Float = BOT) = if (shown.isChat) BOT else square(size) * LivePoses.width(pose, size)
 
         // Roads
 
@@ -364,7 +340,7 @@ object LiveArtwork {
             paint.alpha = 255
             stops(head)
             bot(head + 3)
-            dots(head + BOT + toolWidth() + 12, base)
+            dots(head + 3 + botWidth() + 9, base)
         }
 
         private fun agents() {
@@ -380,7 +356,6 @@ object LiveArtwork {
                 } else {
                     listOf(base - 35, base - 17.5f, base - 0.5f)
                 }
-            val faces = listOf(LivePresentation.Face.RIGHT, LivePresentation.Face.DOWN, LivePresentation.Face.FOCUS)
             road(fork, paint)
             origin(RAINBOW[0])
             drawTicks(trailEnd, paint)
@@ -400,7 +375,8 @@ object LiveArtwork {
             }
             stops(trailEnd)
             lanes.forEachIndexed { index, lane ->
-                bot(end + 2, faces[index], null, SMALL_BOT, lane + 0.5f)
+                // Each agent's bot on its own frame of thinking (0, 2, 4, as iOS draws them), so they don't look alike.
+                bot(end + 2, SMALL_BOT, lane + 0.5f, index * AGENT_FRAMES_APART)
                 dots(end + SMALL_BOT + 12, lane + 0.5f)
             }
             if (shown.moreAgents > 0) {
@@ -439,7 +415,7 @@ object LiveArtwork {
         /** A decision or a question: the bot turns to you and holds up a card with what it's about. */
         private fun yourTurn() {
             val head = 0.34f * w
-            val right = head + 4 + BOT
+            val right = head + 4 + botWidth()
             val card = right + 4
             road(head + 8, solid(line))
             origin(grey)
@@ -452,8 +428,8 @@ object LiveArtwork {
                 pathEffect = DashPathEffect(floatArrayOf(4f, 5f), 0f)
             }
             canvas.drawLine(card + 46, base, w, base, dashes)
-            bot(head + 4, tool = null)
-            canvas.drawRect(right - 2, base - 16, right + 8, base - 13, solid(Color.WHITE))
+            bot(head + 4)
+            canvas.drawRect(head + 2 + BOT, base - 16, right + 8, base - 13, solid(paper))
             heldCard(card, base - 40)
         }
 
@@ -471,15 +447,12 @@ object LiveArtwork {
                     drawRoundRect(centreX - 9, centreY - 9, centreX + 9, centreY + 9, 3f, 3f, plate)
                     logo(shown.service, centreX, centreY, 14f, canvasColor)
                 } else {
-                    val tool =
-                        if (shown.state == LivePresentation.State.INPUT) {
-                            LivePresentation.Tool.ASK
-                        } else {
-                            LivePresentation.Tool.WRITE
+                    val drawing = if (shown.state == LivePresentation.State.INPUT) QUESTION else PEN
+                    withTranslation(centreX - drawing.width, centreY - drawing.height) {
+                        fill.color = canvasColor
+                        drawing.runs.forEach {
+                            drawRect(it.x * 2f, it.y * 2f, (it.x + it.width) * 2f, it.y * 2f + 2f, fill)
                         }
-                    val drawing = LiveBotPixels.tool(tool)
-                    withTranslation(centreX - drawing.width.toFloat(), centreY - drawing.height.toFloat()) {
-                        pixels(drawing.rects, 2f, 0f, 0f, canvasColor)
                     }
                 }
             }
@@ -487,7 +460,7 @@ object LiveArtwork {
 
         private fun finished() {
             val destination = w - 36
-            val head = destination - BOT - 8
+            val head = destination - botWidth() - 8
             road(destination + 2, solid(ColorUtils.setAlphaComponent(positive, 153)))
             origin(positive)
             drawTicks(head - 4, solid(positive))
@@ -523,7 +496,7 @@ object LiveArtwork {
 
         private fun halted() {
             val head = 0.46f * w
-            val cap = head + BOT + 14
+            val cap = head + 4 + botWidth() + 10
             road(head + 8, solid(line))
             origin(grey)
             drawTicks(head, solid(grey))
@@ -546,7 +519,21 @@ object LiveArtwork {
             bot(head + 3)
         }
 
+        /** A held card's own small drawing where no service names it, in squares of 2dp. */
+        private class Held(val runs: List<LivePoses.Run>, val width: Float, val height: Float)
+
         private companion object {
+            const val AGENT_FRAMES_APART = 2
+            val QUESTION =
+                Held(LivePoses.runs("M1 0h3v1h-3zM0 1h1v1h-1zM4 1h1v1h-1zM3 2h1v1h-1zM2 3h1v1h-1zM2 5h1v1h-1z"), 5f, 6f)
+            val PEN = Held(
+                LivePoses.runs(
+                    "M5 0h2v1h-2zM4 1h1v1h-1zM6 1h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1z" +
+                        "M1 4h1v1h-1zM3 4h1v1h-1zM0 5h2v1h-2zM0 6h1v1h-1z"
+                ),
+                7f,
+                7f
+            )
             const val CARD_WIDTH = 34f
             const val CARD_HEIGHT = 27f
             val WRITTEN_ROWS = listOf(

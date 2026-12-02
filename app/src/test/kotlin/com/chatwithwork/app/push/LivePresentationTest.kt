@@ -11,14 +11,14 @@ class LivePresentationTest {
         assertThat(chat.isChat).isTrue()
         assertThat(chat.cardIcon).isEqualTo(R.drawable.ic_notification)
         assertThat(chat.templateIcon).isEqualTo(R.drawable.ic_notification)
-        assertThat(chat.sticker).isNull()
+        assertThat(chat.tracker).isEqualTo(R.drawable.ic_mark)
 
         listOf("bot", null).forEach { assistant ->
             val bot = LivePresentation("answering", "search", assistant = assistant)
             assertThat(bot.isChat).isFalse()
             assertThat(bot.cardIcon).isEqualTo(bot.face.chip)
             assertThat(bot.templateIcon).isEqualTo(bot.mark.chip)
-            assertThat(bot.sticker).isEqualTo(bot.mark.sticker)
+            assertThat(bot.tracker).isNull()
         }
     }
 
@@ -89,7 +89,7 @@ class LivePresentationTest {
     }
 
     @Test
-    fun `the bot's face follows the step, and failing closes its eyes`() {
+    fun `the bot's status bar face follows the step, and failing is flat`() {
         val faces = mapOf(
             "answer" to LivePresentation.Face.UP,
             "search" to LivePresentation.Face.RIGHT,
@@ -108,8 +108,37 @@ class LivePresentationTest {
         assertThat(LivePresentation("approval_waiting").face).isEqualTo(LivePresentation.Face.WIDE)
         assertThat(LivePresentation("input_requested").face).isEqualTo(LivePresentation.Face.BROW)
         assertThat(LivePresentation("answered").face).isEqualTo(LivePresentation.Face.HAPPY)
-        assertThat(LivePresentation("failed").face).isEqualTo(LivePresentation.Face.CLOSED)
+        assertThat(LivePresentation("failed").face).isEqualTo(LivePresentation.Face.FLAT)
+        assertThat(LivePresentation("future_state").face).isEqualTo(LivePresentation.Face.FLAT)
         assertThat(LivePresentation("stopped").face).isEqualTo(LivePresentation.Face.FLAT)
+    }
+
+    @Test
+    fun `the bot stands in the pose the server gives each step and state`() {
+        val poses = mapOf(
+            "answer" to "thinking",
+            "run" to "thinking",
+            "search" to "searching",
+            "list" to "reading",
+            "read" to "reading",
+            "use" to "using",
+            "write" to "writing",
+            "make" to "writing",
+            "plan" to "planning",
+            "ask" to "asking",
+            "something_new" to "thinking"
+        )
+        poses.forEach { (step, pose) ->
+            assertThat(LivePresentation("answering", step, steps = 1).pose).isEqualTo(pose)
+        }
+        assertThat(LivePresentation("answering", "answer").pose).isEqualTo("thinking")
+        assertThat(LivePresentation("answering", "search", steps = 3, agents = 3).pose).isEqualTo("thinking")
+        assertThat(LivePresentation("approval_waiting", "use").pose).isEqualTo("asking")
+        assertThat(LivePresentation("input_requested").pose).isEqualTo("asking")
+        assertThat(LivePresentation("answered").pose).isEqualTo("done")
+        assertThat(LivePresentation("failed").pose).isEqualTo("failed")
+        assertThat(LivePresentation("stopped").pose).isEqualTo("failed")
+        assertThat(LivePresentation("future_state").pose).isEqualTo("failed")
     }
 
     @Test
@@ -212,7 +241,8 @@ class LivePresentationTest {
 
     @Test
     fun `failed is closed eyes, never a joke`() {
-        assertThat(LivePresentation("failed").face).isEqualTo(LivePresentation.Face.CLOSED)
+        assertThat(LivePresentation("failed").face).isEqualTo(LivePresentation.Face.FLAT)
+        assertThat(LivePresentation("future_state").face).isEqualTo(LivePresentation.Face.FLAT)
     }
 
     @Test
@@ -233,10 +263,10 @@ class LivePresentationTest {
     }
 
     @Test
-    fun `the bot holds up its tool only while it works`() {
-        assertThat(LivePresentation("answering", "search", 1).tool).isEqualTo(LivePresentation.Tool.SEARCH)
-        assertThat(LivePresentation("answering", "use", 1, agents = 3).tool).isNull()
-        assertThat(LivePresentation("approval_waiting", "use", 1).tool).isNull()
+    fun `the bot stands in its step's pose only while it works, and agents think`() {
+        assertThat(LivePresentation("answering", "search", 1).pose).isEqualTo("searching")
+        assertThat(LivePresentation("answering", "use", 1, agents = 3).pose).isEqualTo("thinking")
+        assertThat(LivePresentation("approval_waiting", "use", 1).pose).isEqualTo("asking")
     }
 
     @Test
@@ -288,14 +318,10 @@ class LivePresentationTest {
     }
 
     @Test
-    fun `android's template shows a bot's face beside its words, and a person's chat none`() {
-        assertThat(LivePresentation("answering", "search", assistant = "bot").sticker)
-            .isEqualTo(R.drawable.live_sticker_thinking)
-        assertThat(LivePresentation("approval_waiting", assistant = "bot").sticker)
-            .isEqualTo(R.drawable.live_sticker_waiting)
-        assertThat(LivePresentation("answered").sticker).isEqualTo(R.drawable.live_sticker_happy)
-        assertThat(LivePresentation("failed").sticker).isEqualTo(R.drawable.live_sticker_flat)
-        assertThat(LivePresentation("answering", "search", assistant = "chat").sticker).isNull()
+    fun `android's template draws a bot in its pose, and a person's chat has the logo walk the road`() {
+        assertThat(LivePresentation("answering", "search", assistant = "bot").tracker).isNull()
+        assertThat(LivePresentation("approval_waiting", assistant = "bot").pose).isEqualTo("asking")
+        assertThat(LivePresentation("answering", "search", assistant = "chat").tracker).isEqualTo(R.drawable.ic_mark)
     }
 
     @Test
@@ -375,7 +401,6 @@ class LivePresentationTest {
         ).isEqualTo(R.color.bot_paper_chalk)
         assertThat(LivePresentation("answering", "search").paperColor).isEqualTo(R.color.bot_paper_chalk)
         assertThat(LivePresentation("answering", "search", assistant = "chat").tracker).isEqualTo(R.drawable.ic_mark)
-        assertThat(LivePresentation("approval_waiting", assistant = "bot").tracker)
-            .isEqualTo(R.drawable.live_sticker_waiting)
+        assertThat(LivePresentation("approval_waiting", assistant = "bot").tracker).isNull()
     }
 }

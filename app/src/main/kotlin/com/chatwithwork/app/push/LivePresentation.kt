@@ -31,9 +31,6 @@ data class LivePresentation(
 ) {
     enum class State { STARTING, WORKING, AGENTS, WRITING, DECISION, INPUT, FINISHED, FAILED, STOPPED, QUIET }
 
-    /** The small thing the bot holds up beside it for a step. */
-    enum class Tool { SEARCH, READ, LIST, USE, PLAN, RUN, WRITE, ASK }
-
     /**
      * How a stretch of Android 16's road is coloured: steps walked in the live
      * colour, refused ones grey, the road ahead of the bot in the colour of
@@ -59,10 +56,9 @@ data class LivePresentation(
     /** One step seen, as tall as the time it took where the server says. [refused]: it failed or was turned down. */
     data class Tick(val height: Float, val refused: Boolean)
 
-    /** The bot's face, and it as an alpha mask for the status bar. */
+    /** The bot's face as an alpha mask for the status bar below Android 16. */
     enum class Face(@param:DrawableRes val chip: Int) {
         OPEN(R.drawable.live_chip_open),
-        CLOSED(R.drawable.live_chip_closed),
         RIGHT(R.drawable.live_chip_right),
         LEFT(R.drawable.live_chip_left),
         DOWN(R.drawable.live_chip_down),
@@ -76,15 +72,15 @@ data class LivePresentation(
 
     /**
      * The bot mark's face as the Rails app draws it (`BotMark::FACES`), for
-     * Android 16's own template ([LiveTemplate]): its status bar chip and the
-     * sticker beside its words. Failed is always flat, never crossed-out eyes.
+     * Android 16's status bar chip ([LiveTemplate]), an alpha mask. Failed is
+     * always flat, never crossed-out eyes. The bot itself is its [pose].
      */
-    enum class Mark(@param:DrawableRes val chip: Int, @param:DrawableRes val sticker: Int) {
-        THINKING(R.drawable.live_mark_thinking, R.drawable.live_sticker_thinking),
-        WRITING(R.drawable.live_mark_writing, R.drawable.live_sticker_writing),
-        WAITING(R.drawable.live_mark_waiting, R.drawable.live_sticker_waiting),
-        HAPPY(R.drawable.live_mark_happy, R.drawable.live_sticker_happy),
-        FLAT(R.drawable.live_mark_flat, R.drawable.live_sticker_flat)
+    enum class Mark(@param:DrawableRes val chip: Int) {
+        THINKING(R.drawable.live_mark_thinking),
+        WRITING(R.drawable.live_mark_writing),
+        WAITING(R.drawable.live_mark_waiting),
+        HAPPY(R.drawable.live_mark_happy),
+        FLAT(R.drawable.live_mark_flat)
     }
 
     val isWorking: Boolean get() = phase == LiveProgress.ANSWERING
@@ -131,10 +127,21 @@ data class LivePresentation(
 
         State.FINISHED -> Face.HAPPY
 
-        // Calm on purpose: a failure may be serious, and x eyes would joke about it.
-        State.FAILED, State.QUIET -> Face.CLOSED
+        // Calm on purpose: a failure may be serious, and x eyes would joke about it. Flat, never closed.
+        State.FAILED, State.STOPPED, State.QUIET -> Face.FLAT
+    }
 
-        State.STOPPED -> Face.FLAT
+    /**
+     * The bot's pose ([LivePoses]), as the server maps them (`BotMark::Pose::STEPS` and `STATES`): each step's,
+     * thinking before the first and while agents run, asking while it waits for the person, done when it's ready,
+     * and failed (flat eyes) when it failed, was stopped, or is in a phase this build doesn't know.
+     */
+    val pose: String get() = when (state) {
+        State.STARTING, State.AGENTS -> LivePoses.THINKING
+        State.WORKING, State.WRITING -> STEP_POSES[step] ?: LivePoses.THINKING
+        State.DECISION, State.INPUT -> LivePoses.ASKING
+        State.FINISHED -> LivePoses.DONE
+        State.FAILED, State.STOPPED, State.QUIET -> LivePoses.FAILED
     }
 
     /** In a person's chat it's Chat with Work's logo, which has no faces, and the words say the state. */
@@ -146,11 +153,8 @@ data class LivePresentation(
     /** The status bar's mask in Android 16's template. */
     val templateIcon: Int get() = if (isChat) R.drawable.ic_notification else mark.chip
 
-    /** The bot's face beside the words in Android 16's template; a person's chat has the logo in its header. */
-    val sticker: Int? get() = if (isChat) null else mark.sticker
-
-    /** Who walks the template's road: the bot with its face, or in a person's chat Chat with Work's mark. */
-    val tracker: Int get() = if (isChat) R.drawable.ic_mark else mark.sticker
+    /** Who walks the template's road in a person's chat: Chat with Work's mark. A bot walks it in its pose. */
+    val tracker: Int? get() = if (isChat) R.drawable.ic_mark else null
 
     /** The paper of the bot's mark, a colour resource: only the palette's colours pass, anything else is chalk. */
     val paperColor: Int get() = PAPERS[paper] ?: PAPERS.getValue("chalk")
@@ -228,23 +232,6 @@ data class LivePresentation(
         val ahead = Tone.WAITING.takeIf { isWaiting } ?: if (flat || state == State.FINISHED) Tone.FLAT else Tone.AHEAD
         val aheadLength = if (behind == 0) 1 else maxOf(1, behind * AHEAD_PARTS / BEHIND_PARTS)
         return Road(walked + Stretch(aheadLength, ahead), behind)
-    }
-
-    /** What the bot holds up while it works on a step. */
-    val tool: Tool? get() = when (state) {
-        State.WORKING, State.WRITING -> when (step) {
-            "search" -> Tool.SEARCH
-            "list" -> Tool.LIST
-            "read" -> Tool.READ
-            "use" -> Tool.USE
-            "plan" -> Tool.PLAN
-            "run" -> Tool.RUN
-            "write" -> Tool.WRITE
-            "ask" -> Tool.ASK
-            else -> null
-        }
-
-        else -> null
     }
 
     val isWaiting: Boolean get() = state == State.DECISION || state == State.INPUT
@@ -356,6 +343,20 @@ data class LivePresentation(
 
     companion object {
         private const val MAX_TICKS = 48
+
+        /** `BotMark::Pose::STEPS`, the pose of each step; `bot_poses.json` carries the same, which a test checks. */
+        val STEP_POSES = mapOf(
+            "answer" to "thinking",
+            "run" to "thinking",
+            "search" to "searching",
+            "list" to "reading",
+            "read" to "reading",
+            "use" to "using",
+            "write" to "writing",
+            "make" to "writing",
+            "plan" to "planning",
+            "ask" to "asking"
+        )
 
         /** The Rails app's `Bot::Colours::PALETTE` by name, as colour resources the same in both themes. */
         val PAPERS = mapOf(
