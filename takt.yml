@@ -1,0 +1,20 @@
+# Takt: https://takt.now/takt-yml/
+# Jobs run in .devcontainer/ (JDK and Android SDK) on any x86-64 Linux
+# machine of the fleet. README.md, "Checks through Takt".
+
+# Google's Linux SDK tools are x86-64 only, so every job asks for amd64. A
+# cold build (Gradle at -Xmx4g, Kotlin, lint) peaks near 9G.
+
+jobs:
+  # takt run check
+  check:
+    run: ./gradlew testDebugUnitTest lintDebug spotlessCheck assembleDebug
+    runs-on: amd64
+    mem: 10G
+    cores: 8
+  # takt run ci: everything GitHub's CI runs, every variant included
+  ci:
+    run: ./gradlew testDebugUnitTest lintDebug spotlessCheck assembleDebug assembleStaging assembleRelease
+    runs-on: amd64
+    mem: 10G
+    cores: 8
