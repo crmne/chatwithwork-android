@@ -62,6 +62,14 @@ object LiveArtwork {
     private val RAINBOW =
         intArrayOf(0xFF44FF9A.toInt(), 0xFF44B0FF.toInt(), 0xFF8B44FF.toInt(), 0xFFFF6644.toInt(), 0xFFEBFF70.toInt())
 
+    /**
+     * Where a bot's grid starts, one [square] a side: its feet (the bottom of row 15 of 16) on [bottom], counted in
+     * the rounded square so a scene's last row lands where it should, and lifted just enough that the sixteenth row
+     * (a page's lower edge in some poses) stays inside a picture [height] tall.
+     */
+    internal fun botTop(bottom: Float, square: Float, height: Float): Float =
+        min(bottom - (LivePoses.SIDE - 1) * square, height - LivePoses.SIDE * square)
+
     /** The road, [width] by [height] in dp. */
     fun road(context: Context, shown: LivePresentation, width: Float, height: Float): Icon {
         val scale = context.resources.displayMetrics.density
@@ -178,6 +186,7 @@ object LiveArtwork {
         height: Float,
         private val scale: Float
     ) {
+        private val bottomEdge = height
         private val base = height - 2
         private val ticks = shown.ticks
         private val stopKeys = shown.stops
@@ -301,7 +310,7 @@ object LiveArtwork {
          */
         private fun bot(x: Float, size: Float = BOT, bottom: Float = base, frame: Int = 0) {
             val square = square(size)
-            val top = bottom - size * 15 / 16
+            val top = botTop(bottom, square, bottomEdge)
             if (shown.isChat) {
                 logo(x, top, square * LivePoses.SIDE)
             } else {

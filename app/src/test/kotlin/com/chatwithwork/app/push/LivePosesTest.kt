@@ -63,4 +63,16 @@ class LivePosesTest {
             .containsExactly(LivePoses.Run(1, 2, 14, 1), LivePoses.Run(0, 3, 1, 1)).inOrder()
         assertThat(LivePoses.runs("")).isEmpty()
     }
+
+    @Test
+    fun `the card's bot stands on the road in whole squares, its sixteenth row inside the picture`() {
+        val height = 58f
+        val road = height - 2
+        // Density 1: the 42.67dp bot rounds to 3dp squares, and its scene's last row would fall below the picture.
+        val top = LiveArtwork.botTop(road, 3f, height)
+        assertThat(top + LivePoses.SIDE * 3f).isAtMost(height)
+        assertThat(top + (LivePoses.SIDE - 1) * 3f).isAtMost(road)
+        // A small bot well above the bottom keeps its feet exactly on its lane.
+        assertThat(LiveArtwork.botTop(30.5f, 18f / 16, height)).isEqualTo(30.5f - 15 * 18f / 16)
+    }
 }
