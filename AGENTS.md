@@ -73,14 +73,18 @@ Live Wire design system and the chat UI. Read the README here first, then
 - `./gradlew testDebugUnitTest lintDebug spotlessCheck assembleDebug
   assembleStaging assembleRelease` is what CI runs. Lint fails the build on
   any error.
+- Agents run Gradle through Takt, in the image in `.devcontainer/` (README,
+  "Checks through Takt"), never in their own session. Linux machines there
+  have no Android SDK of their own; bump the image's SDK packages with
+  `compileSdk` and the Android Gradle Plugin.
 - Try changes on an emulator against the iOS repository's playground
   (README, "The playground") or a local Rails app, and against staging for
   signed-out flows. Development builds simulate pushes from adb
   (`docs/push-notifications.md`).
 - Never claim a platform or flow was tested unless it was actually run, and
   say whether it ran against the playground, a local server or staging.
-- Run emulators headless when working remotely (`emulator -no-window`), and
-  wrap GPU-heavy runs in `gpu-lock` where it exists.
+- Run emulators headless when working remotely (`emulator -no-window`), on
+  the Macs, never on the Linux machines that build.
 
 <!-- github-automation: release-notes -->
 ## Releases

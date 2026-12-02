@@ -25,7 +25,7 @@ contract it shares.
 ## Requirements
 
 - Android 9 (API 28) or later; built for Android 17 (API 37)
-- JDK 21 or later to build (CI uses 21; Android Studio's bundled JDK works), Android SDK 37
+- JDK 21 or later to build (CI uses 25; Android Studio's bundled JDK works), Android SDK 37
 - Pinned dependencies, in `gradle/libs.versions.toml`:
   [Hotwire Native Android](https://github.com/hotwired/hotwire-native-android)
   1.3.1, Joe Masilotti's [bridge-components](https://github.com/joemasilotti/bridge-components)
@@ -43,6 +43,24 @@ contract it shares.
 
 Or open the folder in Android Studio and run the `app` configuration.
 `./gradlew spotlessApply` formats Kotlin (ktlint) and the bundled JSON.
+
+### Checks through Takt
+
+[Takt](https://takt.now) runs the checks on any x86-64 Linux machine of its
+fleet, in the image in `.devcontainer/` (JDK 25 and the pinned Android SDK
+packages), so no machine needs an Android SDK of its own:
+
+```sh
+takt run check   # ./gradlew testDebugUnitTest lintDebug spotlessCheck assembleDebug
+takt run ci      # what GitHub's CI runs, every variant included
+```
+
+The jobs are named in `takt.yml`; `takt run --feature amd64 -- ./gradlew <tasks>`
+runs any other (Google's Linux SDK tools are x86-64 only).
+
+Takt keeps Gradle's caches between jobs. When `compileSdk` or the Android
+Gradle Plugin moves to a platform or build tools the image doesn't have, the
+job fails: bump the packages in `.devcontainer/Dockerfile` with it.
 
 ## Configuration
 

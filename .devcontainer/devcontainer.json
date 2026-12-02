@@ -1,0 +1,6 @@
+// Takt runs this repository's Linux jobs (Gradle builds, tests, lint) in this
+// image; see README.md, "Checks through Takt".
+{
+  "name": "Chat with Work for Android",
+  "build": { "dockerfile": "Dockerfile" }
+}
